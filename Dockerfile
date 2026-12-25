@@ -1,7 +1,7 @@
 # Docker image for xorg using the xorg template
 ARG IMAGE_NAME="xorg"
 ARG PHP_SERVER="xorg"
-ARG BUILD_DATE="202606261529"
+ARG BUILD_DATE="202612242057"
 ARG LANGUAGE="en_US.UTF-8"
 ARG TIMEZONE="America/New_York"
 ARG WWW_ROOT_DIR="/usr/local/share/httpd/default"
@@ -39,7 +39,7 @@ ARG BUILD_VERSION
 ARG SHELL_OPTS
 ARG DEBIAN_FRONTEND
 
-ARG PACK_LIST="xorg x11-apps "
+ARG PACK_LIST="xorg x11-apps tini "
 
 ENV ENV=~/.profile
 ENV SHELL="/bin/sh"
@@ -49,18 +49,29 @@ ENV TIMEZONE="${TZ}"
 ENV LANG="${LANGUAGE}"
 ENV LC_ALL="${LANGUAGE}"
 ENV TERM="xterm-256color"
-ENV HOSTNAME="casjaysdev-xorg"
+ENV HOSTNAME="casjaysdevdocker-xorg"
 ENV DEBIAN_FRONTEND="${DEBIAN_FRONTEND}"
 
 USER ${USER}
 
 WORKDIR /root
 
+RUN set -e; \
+  export DEBIAN_FRONTEND=noninteractive; \
+  apt-get update && apt-get upgrade -yy && apt-get dist-upgrade -yy
+
 COPY ./rootfs/. /
 
 RUN set -e; \
-  echo "Updating the system and ensuring bash is installed"; \
-  pkmgr update;pkmgr install bash
+  echo "Ensuring bash and system certs are installed"; \
+  pkmgr install bash ca-certificates; \
+  update-ca-certificates
+
+RUN set -e; \
+  echo "Installing systemd base and Xorg"; \
+  export DEBIAN_FRONTEND=noninteractive; \
+  pkmgr install systemd systemd-sysv dbus dbus-x11 procps \
+    xserver-xorg x11-xserver-utils x11-utils xinit
 
 RUN set -e; \
   echo "Setting up prerequisites"; \
@@ -143,7 +154,7 @@ RUN echo "Custom Applications"; \
 echo ""
 
 RUN echo "Running custom commands"; \
-  if [ -f "/root/docker/setup/05-custom.sh" ];then echo "Running the custom script";/root/docker/setup/05-custom.sh||{ echo "Failed to execute /root/docker/setup/05-custom.sh" && exit 10; };echo "Done running the custom script";fi; \
+  if [ -f "/root/docker/setup/05-custom.sh" ];then echo "Running the custom script";/root/docker/setup/05-custom.sh||{ echo "Failed to execute /root/docker/setup/05-custom.sh" >&2 && exit 10; };echo "Done running the custom script";fi; \
   echo ""
 
 RUN echo "Running final commands before cleanup"; \
@@ -196,18 +207,16 @@ WORKDIR /root
 LABEL maintainer="CasjaysDev <docker-admin@casjaysdev.pro>"
 LABEL org.opencontainers.image.vendor="CasjaysDev"
 LABEL org.opencontainers.image.authors="CasjaysDev"
-LABEL org.opencontainers.image.description="Containerized version of ${IMAGE_NAME}"
+LABEL org.opencontainers.image.licenses="${LICENSE}"
 LABEL org.opencontainers.image.title="${IMAGE_NAME}"
-LABEL org.opencontainers.image.base.name="${IMAGE_NAME}"
-LABEL org.opencontainers.image.authors="${LICENSE}"
+LABEL org.opencontainers.image.description="Containerized version of ${IMAGE_NAME}"
 LABEL org.opencontainers.image.created="${BUILD_DATE}"
 LABEL org.opencontainers.image.version="${BUILD_VERSION}"
-LABEL org.opencontainers.image.schema-version="${BUILD_VERSION}"
-LABEL org.opencontainers.image.url="https://hub.docker.com/r/casjaysdev/xorg"
-LABEL org.opencontainers.image.vcs-type="Git"
 LABEL org.opencontainers.image.revision="${GIT_COMMIT}"
+LABEL org.opencontainers.image.url="https://hub.docker.com/r/casjaysdev/xorg"
 LABEL org.opencontainers.image.source="https://github.com/dockersrc/xorg"
 LABEL org.opencontainers.image.documentation="https://github.com/dockersrc/xorg"
+LABEL org.opencontainers.image.vcs-type="Git"
 LABEL com.github.containers.toolbox="false"
 
 ENV ENV=~/.bashrc
@@ -221,7 +230,7 @@ ENV TERM="xterm-256color"
 ENV PORT="${SERVICE_PORT}"
 ENV ENV_PORTS="${ENV_PORTS}"
 ENV CONTAINER_NAME="${IMAGE_NAME}"
-ENV HOSTNAME="casjaysdev-${IMAGE_NAME}"
+ENV HOSTNAME="casjaysdevdocker-${IMAGE_NAME}"
 ENV PHP_SERVER="${PHP_SERVER}"
 ENV NODE_VERSION="${NODE_VERSION}"
 ENV NODE_MANAGER="${NODE_MANAGER}"
@@ -231,7 +240,7 @@ ENV WWW_ROOT_DIR="${WWW_ROOT_DIR}"
 
 COPY --from=build /. /
 
-VOLUME [ "/config","/data" ]
+
 
 EXPOSE ${SERVICE_PORT} ${ENV_PORTS}
 
